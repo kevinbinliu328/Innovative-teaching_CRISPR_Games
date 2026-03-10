@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CRISPR-Cas9 Classroom Simulator</title>
+  <style>
+    :root {
+      --bg: #f3efe3;
+      --panel: rgba(255, 252, 245, 0.88);
+      --ink: #11211f;
+      --muted: #566662;
+      --accent: #006d77;
+      --accent-strong: #004f57;
+      --accent-soft: #b8ded8;
+      --warn: #c8553d;
+      --good: #2d6a4f;
+      --gold: #e0a100;
+      --line: rgba(17, 33, 31, 0.12);
+      --shadow: 0 20px 45px rgba(17, 33, 31, 0.12);
+      --radius: 22px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Avenir Next", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(0, 109, 119, 0.18), transparent 32%),
+        radial-gradient(circle at right, rgba(224, 161, 0, 0.16), transparent 28%),
+        linear-gradient(135deg, #f6f0df 0%, #eef5ef 52%, #f3efe3 100%);
+    }
+
+    .page {
+      width: min(1200px, calc(100% - 32px));
+      margin: 24px auto 48px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .hero,
+    .panel {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .hero {
+      padding: 28px;
+      display: grid;
+      gap: 18px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: auto -60px -70px auto;
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 109, 119, 0.18), transparent 70%);
+    }
+
+    .eyebrow {
+      font-size: 0.82rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+
+    h1 {
+      max-width: 11ch;
+      font-size: clamp(2.4rem, 5vw, 4.8rem);
+      line-height: 0.92;
+      font-weight: 800;
+    }
+
+    .hero-copy {
+      max-width: 70ch;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.6;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .stat {
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.62);
+      border: 1px solid var(--line);
+    }
+
+    .stat-label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-size: 1.7rem;
+      font-weight: 800;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.3fr 0.9fr;
+      gap: 20px;
+    }
+
+    .panel {
+      padding: 22px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .panel-head p {
+      color: var(--muted);
+      line-height: 1.5;
+      max-width: 62ch;
+    }
+
+    .phase-tag {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .scenario,
+    .teaching-note,
+    .log,
+    .question,
+    .legend {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.62);
+      padding: 16px;
+    }
+
+    .scenario p,
+    .teaching-note p,
+    .legend p,
+    .log li {
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .dna-wrap {
+      display: grid;
+      gap: 14px;
+    }
+
+    .strand-labels {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    .dna-grid {
+      display: grid;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+    }
+
+    .dna-row {
+      display: grid;
+      grid-template-columns: repeat(24, minmax(34px, 1fr));
+      gap: 6px;
+      min-width: 936px;
+    }
+
+    .base {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 11px 0;
+      text-align: center;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-weight: 700;
+      background: white;
+      position: relative;
+      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+    }
+
+    .base.gene {
+      background: rgba(0, 109, 119, 0.12);
+      border-color: rgba(0, 109, 119, 0.3);
+    }
+
+    .base.pam {
+      background: rgba(224, 161, 0, 0.18);
+      border-color: rgba(224, 161, 0, 0.4);
+    }
+
+    .base.match {
+      background: rgba(45, 106, 79, 0.16);
+      border-color: rgba(45, 106, 79, 0.36);
+      transform: translateY(-1px);
+    }
+
+    .base.cut-left::after,
+    .base.cut-right::after {
+      content: "";
+      position: absolute;
+      top: -10px;
+      bottom: -10px;
+      width: 3px;
+      border-radius: 999px;
+      background: var(--warn);
+    }
+
+    .base.cut-left::after {
+      right: -5px;
+    }
+
+    .base.cut-right::after {
+      left: -5px;
+    }
+
+    .base.indel {
+      background: rgba(200, 85, 61, 0.16);
+      border-color: rgba(200, 85, 61, 0.3);
+    }
+
+    .base.donor {
+      background: rgba(99, 102, 241, 0.12);
+      border-color: rgba(99, 102, 241, 0.32);
+    }
+
+    .options {
+      display: grid;
+      gap: 10px;
+    }
+
+    .option {
+      width: 100%;
+      text-align: left;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.82);
+      padding: 14px 15px;
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+    }
+
+    .option:hover,
+    .option:focus-visible {
+      outline: none;
+      transform: translateY(-2px);
+      border-color: rgba(0, 109, 119, 0.46);
+      box-shadow: 0 10px 24px rgba(0, 109, 119, 0.12);
+    }
+
+    .option.selected {
+      border-color: var(--accent);
+      background: rgba(184, 222, 216, 0.4);
+    }
+
+    .option-title {
+      display: block;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .option-copy {
+      display: block;
+      color: var(--muted);
+      line-height: 1.45;
+      font-size: 0.94rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    button.action,
+    button.secondary {
+      border: 0;
+      border-radius: 999px;
+      padding: 13px 18px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 160ms ease, opacity 160ms ease;
+    }
+
+    button.action {
+      background: var(--accent);
+      color: white;
+    }
+
+    button.secondary {
+      background: rgba(17, 33, 31, 0.08);
+      color: var(--ink);
+    }
+
+    button.action:hover,
+    button.secondary:hover,
+    button.action:focus-visible,
+    button.secondary:focus-visible {
+      outline: none;
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+      transform: none;
+    }
+
+    .feedback {
+      min-height: 68px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(17, 33, 31, 0.05);
+      color: var(--muted);
+      line-height: 1.55;
+      border: 1px dashed rgba(17, 33, 31, 0.15);
+    }
+
+    .feedback.strong {
+      background: rgba(45, 106, 79, 0.12);
+      border-style: solid;
+      border-color: rgba(45, 106, 79, 0.2);
+      color: #26493a;
+    }
+
+    .feedback.warn {
+      background: rgba(200, 85, 61, 0.11);
+      border-style: solid;
+      border-color: rgba(200, 85, 61, 0.24);
+      color: #6b3125;
+    }
+
+    .log ul {
+      margin: 10px 0 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .legend {
+      display: grid;
+      gap: 10px;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: white;
+    }
+
+    .quiz-status {
+      font-weight: 700;
+      color: var(--accent-strong);
+    }
+
+    .footer-note {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 900px) {
+      .stats,
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div class="eyebrow">Interactive Postgraduate Teaching Tool</div>
+      <h1>CRISPR-Cas9 Mission Control</h1>
+      <p class="hero-copy">
+        This webpage turns CRISPR-Cas9 editing into a guided decision game. Students choose a guide RNA, validate PAM access, trigger a Cas9 cut, and decide whether the cell repairs by error-prone non-homologous end joining or donor-guided homology-directed repair.
+      </p>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">Stage</div>
+          <div class="stat-value" id="stat-stage">1 / 3</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Specificity</div>
+          <div class="stat-value" id="stat-specificity">100</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Edit Score</div>
+          <div class="stat-value" id="stat-score">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Repair Bias</div>
+          <div class="stat-value" id="stat-repair">Undecided</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 id="phase-title">Phase 1: Select the guide RNA</h2>
+            <p id="phase-copy">Choose the guide that binds the mutant allele with the best balance of targeting accuracy and downstream editability.</p>
+          </div>
+          <div class="phase-tag" id="phase-tag">Guide Design</div>
+        </div>
+
+        <div class="scenario">
+          <h3>Clinical vignette</h3>
+          <p id="scenario-copy"></p>
+        </div>
+
+        <div class="dna-wrap">
+          <div class="strand-labels">
+            <span>Target DNA strand</span>
+            <span id="cut-label">No cleavage yet</span>
+          </div>
+          <div class="dna-grid">
+            <div class="dna-row" id="dna-top" aria-label="DNA top strand"></div>
+            <div class="dna-row" id="dna-bottom" aria-label="DNA bottom strand"></div>
+          </div>
+        </div>
+
+        <div class="question">
+          <h3 id="question-title">Which guide should Cas9 load?</h3>
+          <div class="options" id="options"></div>
+        </div>
+
+        <div class="controls">
+          <button class="action" id="submit-btn">Submit choice</button>
+          <button class="secondary" id="next-btn" disabled>Next phase</button>
+          <button class="secondary" id="reset-btn">Reset simulation</button>
+        </div>
+
+        <div class="feedback" id="feedback">
+          Pick an option to begin. The feedback panel will explain why the molecular logic is strong or weak.
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="teaching-note">
+          <h3>Teaching frame</h3>
+          <p>
+            This model simplifies chromatin state, cell-cycle timing, p53 activation, and delivery constraints, but it preserves the causal sequence students need: target recognition, PAM dependence, double-strand cleavage, and repair pathway competition.
+          </p>
+        </div>
+
+        <div class="legend">
+          <h3>Genome map</h3>
+          <div class="legend-row"><span class="swatch" style="background: rgba(0, 109, 119, 0.12); border-color: rgba(0, 109, 119, 0.3);"></span><p>Mutant coding region</p></div>
+          <div class="legend-row"><span class="swatch" style="background: rgba(224, 161, 0, 0.18); border-color: rgba(224, 161, 0, 0.4);"></span><p>PAM motif recognized by SpCas9</p></div>
+          <div class="legend-row"><span class="swatch" style="background: rgba(45, 106, 79, 0.16); border-color: rgba(45, 106, 79, 0.36);"></span><p>Guide-matched protospacer</p></div>
+          <div class="legend-row"><span class="swatch" style="background: rgba(200, 85, 61, 0.16); border-color: rgba(200, 85, 61, 0.3);"></span><p>Indel-disrupted sequence after NHEJ</p></div>
+          <div class="legend-row"><span class="swatch" style="background: rgba(99, 102, 241, 0.12); border-color: rgba(99, 102, 241, 0.32);"></span><p>Donor-templated replacement after HDR</p></div>
+        </div>
+
+        <div class="log">
+          <h3>Experimental log</h3>
+          <ul id="log-list">
+            <li>Awaiting guide design.</li>
+          </ul>
+        </div>
+
+        <div class="question">
+          <h3>Seminar prompts</h3>
+          <p class="footer-note">
+            Ask students why PAM availability constrains targetability, why a single mismatch near the PAM is usually more disruptive than a distal mismatch, and why HDR is cell-cycle restricted compared with NHEJ.
+          </p>
+        </div>
+
+        <div class="question">
+          <h3>Assessment</h3>
+          <p class="quiz-status" id="quiz-status">Complete the mission to generate a debrief.</p>
+          <p class="footer-note" id="summary-note">
+            The page will summarise whether the chosen workflow knocked out the locus or corrected it precisely.
+          </p>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const complementMap = { A: "T", T: "A", C: "G", G: "C" };
+    const initialTarget = "ATGCGTACCTGAATCCGAGGTGCA";
+    const geneRegion = [5, 18];
+    const pamRange = [17, 20];
+    const protospacerRange = [0, 20];
+    const donorReplacement = "ATGCGTACCTGAATCCGAAGTGCA";
+    const nhejReplacement = "ATGCGTACCTGAATCCG__GTGCA";
+    const mutantExplanation = "The target locus carries a pathogenic G at position 18. The aim is to either disrupt the mutant gene by NHEJ or correct the base through HDR.";
+
+    const phases = [
+      {
+        tag: "Guide Design",
+        title: "Phase 1: Select the guide RNA",
+        copy: "Choose the guide that binds the mutant allele with the best balance of targeting accuracy and downstream editability.",
+        question: "Which guide should Cas9 load?",
+        scenario: "You are editing proliferating airway basal stem cells carrying a single-nucleotide pathogenic variant. A valid SpCas9 site requires an NGG PAM adjacent to the protospacer.",
+        options: [
+          {
+            id: "guide-perfect",
+            title: "Guide A: Perfect protospacer match",
+            copy: "20 nt complementarity immediately upstream of the NGG PAM. Highest expected on-target binding.",
+            correct: true,
+            effect: { specificity: 0, score: 35, repair: "Competent" },
+            feedback: "Strong choice. The guide aligns exactly with the protospacer and sits adjacent to the NGG PAM, so Cas9 can stably interrogate and cleave the mutant locus.",
+            log: "Guide A loaded: full complementarity supports efficient R-loop formation."
+          },
+          {
+            id: "guide-seed-mismatch",
+            title: "Guide B: Single mismatch in the seed region",
+            copy: "One mismatch three bases upstream of PAM. Lower cleavage efficiency and more failed target interrogation.",
+            correct: false,
+            effect: { specificity: -25, score: 8, repair: "Compromised" },
+            feedback: "Weak choice. A mismatch near the PAM-proximal seed region destabilises recognition, so binding and cutting efficiency drop sharply.",
+            log: "Guide B loaded: seed mismatch reduces productive Cas9 engagement."
+          },
+          {
+            id: "guide-no-pam",
+            title: "Guide C: Good homology but no adjacent PAM",
+            copy: "Sequence complementarity is adequate, but the local DNA lacks an accessible NGG PAM for SpCas9.",
+            correct: false,
+            effect: { specificity: -40, score: 2, repair: "Blocked" },
+            feedback: "Non-viable for SpCas9. Guide complementarity alone is not enough; PAM recognition is the licensing step for target interrogation.",
+            log: "Guide C rejected functionally: no PAM means no cleavage initiation."
+          }
+        ]
+      },
+      {
+        tag: "Cleavage",
+        title: "Phase 2: Trigger cleavage",
+        copy: "Now decide how Cas9 engages the locus once the guide has been loaded.",
+        question: "What must happen immediately before cleavage?",
+        scenario: "Cas9 is scanning genomic DNA. Cleavage occurs only after PAM recognition, local DNA melting, and formation of the RNA-DNA hybrid.",
+        options: [
+          {
+            id: "pam-first",
+            title: "PAM recognition followed by R-loop formation",
+            copy: "Cas9 first verifies NGG, then unwinds the adjacent DNA and checks guide complementarity before double-strand cleavage.",
+            correct: true,
+            effect: { specificity: 0, score: 30, repair: "Cleaved" },
+            feedback: "Correct. PAM recognition is the gateway. Only after PAM engagement does Cas9 unwind the duplex, form the RNA-DNA hybrid, and cleave both strands about three nucleotides upstream of the PAM.",
+            log: "Cas9 validated PAM, formed an R-loop, and introduced a double-strand break."
+          },
+          {
+            id: "cut-before-pam",
+            title: "Direct cleavage before PAM checking",
+            copy: "Cas9 cuts any sequence with rough guide similarity and verifies PAM afterwards.",
+            correct: false,
+            effect: { specificity: -20, score: 5, repair: "Error-prone" },
+            feedback: "Incorrect. Cas9 does not cleave first and ask questions later. PAM recognition precedes unwinding and is essential for productive cleavage.",
+            log: "Faulty mechanistic model selected: cleavage cannot precede PAM recognition."
+          },
+          {
+            id: "single-strand",
+            title: "Only the target strand is cut",
+            copy: "Cas9 nicks one strand and leaves the complementary strand intact in canonical editing.",
+            correct: false,
+            effect: { specificity: -15, score: 6, repair: "Incomplete" },
+            feedback: "Not for canonical wild-type Cas9. SpCas9 uses HNH and RuvC nuclease domains to cut both strands, producing a double-strand break.",
+            log: "Single-strand cleavage model selected: inconsistent with wild-type Cas9."
+          }
+        ]
+      },
+      {
+        tag: "Repair",
+        title: "Phase 3: Choose the repair pathway",
+        copy: "The cell now repairs the break. Decide whether you want knockout-style disruption or precise correction.",
+        question: "How should the cell repair the break?",
+        scenario: "A double-strand break has been made at the mutant locus. The cell is in S/G2 phase, so HDR is possible but still competes with the faster NHEJ pathway.",
+        options: [
+          {
+            id: "repair-nhej",
+            title: "Bias toward NHEJ",
+            copy: "No donor template supplied. Repair is fast but imprecise, often producing indels that disrupt the reading frame.",
+            correct: true,
+            effect: { specificity: -10, score: 20, repair: "Knockout" },
+            feedback: "Valid strategy when gene disruption is acceptable. NHEJ usually rejoins the break quickly, but small insertions or deletions commonly create frameshifts or abolish protein function.",
+            log: "Cell repaired the break by NHEJ, introducing a disruptive indel.",
+            ending: "knockout"
+          },
+          {
+            id: "repair-hdr",
+            title: "Bias toward HDR with donor template",
+            copy: "Provide a donor with the corrected base and short homology arms to install a precise sequence replacement.",
+            correct: true,
+            effect: { specificity: 10, score: 40, repair: "Precise" },
+            feedback: "Best option for allele correction. HDR can copy the supplied donor template into the break site, restoring the desired sequence if the cell is permissive and donor delivery succeeds.",
+            log: "HDR used the donor template to replace the mutant base with the corrected sequence.",
+            ending: "precise"
+          },
+          {
+            id: "repair-random",
+            title: "Allow repair without considering pathway",
+            copy: "Ignore donor design and cell-cycle state; precise correction should happen spontaneously at high frequency.",
+            correct: false,
+            effect: { specificity: -25, score: 4, repair: "Uncontrolled" },
+            feedback: "Unreliable. Precise replacement is rare without a donor template and a permissive repair context. Most breaks default toward NHEJ rather than spontaneous correction.",
+            log: "Repair conditions were poorly controlled, leading to an unpredictable outcome.",
+            ending: "failed"
+          }
+        ]
+      }
+    ];
+
+    const state = {
+      phaseIndex: 0,
+      selectedId: null,
+      specificity: 100,
+      score: 0,
+      repair: "Undecided",
+      target: initialTarget,
+      cutActive: false,
+      matchedGuide: false,
+      resultType: null,
+      log: ["Awaiting guide design."],
+      locked: false
+    };
+
+    const phaseTitle = document.getElementById("phase-title");
+    const phaseCopy = document.getElementById("phase-copy");
+    const phaseTag = document.getElementById("phase-tag");
+    const scenarioCopy = document.getElementById("scenario-copy");
+    const questionTitle = document.getElementById("question-title");
+    const optionsWrap = document.getElementById("options");
+    const submitBtn = document.getElementById("submit-btn");
+    const nextBtn = document.getElementById("next-btn");
+    const resetBtn = document.getElementById("reset-btn");
+    const feedback = document.getElementById("feedback");
+    const dnaTop = document.getElementById("dna-top");
+    const dnaBottom = document.getElementById("dna-bottom");
+    const cutLabel = document.getElementById("cut-label");
+    const statStage = document.getElementById("stat-stage");
+    const statSpecificity = document.getElementById("stat-specificity");
+    const statScore = document.getElementById("stat-score");
+    const statRepair = document.getElementById("stat-repair");
+    const logList = document.getElementById("log-list");
+    const quizStatus = document.getElementById("quiz-status");
+    const summaryNote = document.getElementById("summary-note");
+
+    function complementStrand(seq) {
+      return seq.split("").map(base => complementMap[base] || base).join("");
+    }
+
+    function renderDNA() {
+      dnaTop.innerHTML = "";
+      dnaBottom.innerHTML = "";
+      const bottom = complementStrand(state.target);
+      const cutSite = pamRange[0] - 3;
+
+      state.target.split("").forEach((base, index) => {
+        const topCell = document.createElement("div");
+        const bottomCell = document.createElement("div");
+        topCell.className = "base";
+        bottomCell.className = "base";
+        topCell.textContent = base;
+        bottomCell.textContent = bottom[index];
+
+        if (index >= geneRegion[0] && index < geneRegion[1]) {
+          topCell.classList.add("gene");
+          bottomCell.classList.add("gene");
+        }
+
+        if (index >= pamRange[0] && index < pamRange[1]) {
+          topCell.classList.add("pam");
+          bottomCell.classList.add("pam");
+        }
+
+        if (state.matchedGuide && index >= protospacerRange[0] && index < protospacerRange[1]) {
+          topCell.classList.add("match");
+          bottomCell.classList.add("match");
+        }
+
+        if (state.cutActive && index === cutSite - 1) {
+          topCell.classList.add("cut-left");
+          bottomCell.classList.add("cut-left");
+        }
+
+        if (state.cutActive && index === cutSite) {
+          topCell.classList.add("cut-right");
+          bottomCell.classList.add("cut-right");
+        }
+
+        if (state.resultType === "knockout" && base === "_") {
+          topCell.classList.add("indel");
+          bottomCell.classList.add("indel");
+          bottomCell.textContent = "_";
+        }
+
+        if (state.resultType === "precise" && state.target[index] === donorReplacement[index] && index === 17) {
+          topCell.classList.add("donor");
+          bottomCell.classList.add("donor");
+        }
+
+        dnaTop.appendChild(topCell);
+        dnaBottom.appendChild(bottomCell);
+      });
+
+      cutLabel.textContent = state.cutActive
+        ? "Double-strand break placed 3 nt upstream of PAM"
+        : "No cleavage yet";
+    }
+
+    function renderStats() {
+      statStage.textContent = `${Math.min(state.phaseIndex + 1, phases.length)} / ${phases.length}`;
+      statSpecificity.textContent = Math.max(0, state.specificity);
+      statScore.textContent = state.score;
+      statRepair.textContent = state.repair;
+    }
+
+    function renderLog() {
+      logList.innerHTML = "";
+      state.log.forEach(entry => {
+        const item = document.createElement("li");
+        item.textContent = entry;
+        logList.appendChild(item);
+      });
+    }
+
+    function setFeedback(text, tone = "") {
+      feedback.textContent = text;
+      feedback.className = `feedback ${tone}`.trim();
+    }
+
+    function renderOptions() {
+      const phase = phases[state.phaseIndex];
+      optionsWrap.innerHTML = "";
+
+      phase.options.forEach(option => {
+        const button = document.createElement("button");
+        button.className = "option";
+        button.type = "button";
+        button.dataset.id = option.id;
+        if (option.id === state.selectedId) {
+          button.classList.add("selected");
+        }
+        button.innerHTML = `
+          <span class="option-title">${option.title}</span>
+          <span class="option-copy">${option.copy}</span>
+        `;
+        button.addEventListener("click", () => {
+          if (state.locked) {
+            return;
+          }
+          state.selectedId = option.id;
+          renderOptions();
+        });
+        optionsWrap.appendChild(button);
+      });
+    }
+
+    function renderPhase() {
+      const phase = phases[state.phaseIndex];
+      phaseTitle.textContent = phase.title;
+      phaseCopy.textContent = phase.copy;
+      phaseTag.textContent = phase.tag;
+      questionTitle.textContent = phase.question;
+      scenarioCopy.textContent = `${phase.scenario} ${mutantExplanation}`;
+      submitBtn.disabled = false;
+      nextBtn.disabled = true;
+      state.selectedId = null;
+      state.locked = false;
+      renderOptions();
+      renderStats();
+      renderDNA();
+      renderLog();
+    }
+
+    function concludeSimulation() {
+      let debrief = "";
+      if (state.resultType === "precise") {
+        debrief = "Mission result: precise correction achieved. The donor template replaced the pathogenic base, illustrating HDR-mediated sequence repair.";
+      } else if (state.resultType === "knockout") {
+        debrief = "Mission result: gene knockout achieved. NHEJ created an indel, a useful model for loss-of-function editing but not allele correction.";
+      } else {
+        debrief = "Mission result: low-confidence editing workflow. The sequence was targeted inconsistently and repair control was poor.";
+      }
+
+      quizStatus.textContent = debrief;
+      summaryNote.textContent = `Final specificity ${Math.max(0, state.specificity)}. Final edit score ${state.score}. Use this debrief to compare mechanistic correctness with translational utility.`;
+      nextBtn.disabled = true;
+      submitBtn.disabled = true;
+    }
+
+    submitBtn.addEventListener("click", () => {
+      if (state.selectedId === null) {
+        setFeedback("Select an option first. This simulation scores the molecular reasoning behind each step.", "warn");
+        return;
+      }
+
+      const phase = phases[state.phaseIndex];
+      const choice = phase.options.find(option => option.id === state.selectedId);
+      state.locked = true;
+      state.specificity += choice.effect.specificity;
+      state.score += choice.effect.score;
+      state.repair = choice.effect.repair;
+      state.log.unshift(choice.log);
+
+      if (state.phaseIndex === 0 && choice.id === "guide-perfect") {
+        state.matchedGuide = true;
+      }
+
+      if (state.phaseIndex === 1 && choice.id === "pam-first") {
+        state.cutActive = true;
+      }
+
+      if (state.phaseIndex === 2) {
+        state.resultType = choice.ending || "failed";
+        if (choice.ending === "precise") {
+          state.target = donorReplacement;
+          state.cutActive = false;
+        } else if (choice.ending === "knockout") {
+          state.target = nhejReplacement;
+          state.cutActive = false;
+        }
+      }
+
+      setFeedback(choice.feedback, choice.correct ? "strong" : "warn");
+      renderStats();
+      renderDNA();
+      renderLog();
+
+      if (state.phaseIndex < phases.length - 1) {
+        nextBtn.disabled = false;
+      } else {
+        concludeSimulation();
+      }
+
+      submitBtn.disabled = true;
+    });
+
+    nextBtn.addEventListener("click", () => {
+      if (state.phaseIndex >= phases.length - 1) {
+        return;
+      }
+      state.phaseIndex += 1;
+      setFeedback("Proceed to the next mechanistic decision. Each stage models a real checkpoint in CRISPR-Cas9 editing.", "");
+      renderPhase();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      state.phaseIndex = 0;
+      state.selectedId = null;
+      state.specificity = 100;
+      state.score = 0;
+      state.repair = "Undecided";
+      state.target = initialTarget;
+      state.cutActive = false;
+      state.matchedGuide = false;
+      state.resultType = null;
+      state.log = ["Awaiting guide design."];
+      state.locked = false;
+      quizStatus.textContent = "Complete the mission to generate a debrief.";
+      summaryNote.textContent = "The page will summarise whether the chosen workflow knocked out the locus or corrected it precisely.";
+      setFeedback("Pick an option to begin. The feedback panel will explain why the molecular logic is strong or weak.");
+      renderPhase();
+    });
+
+    renderPhase();
+  </script>
+</body>
+</html>
